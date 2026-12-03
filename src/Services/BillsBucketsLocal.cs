@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Tasks;
 
@@ -69,7 +70,7 @@ namespace BillsMenagerie.Services
 			return Task.CompletedTask;
 		}
 
-		public Task<List<BucketFile>> ListFilesAsync(string bucket, string path, CancellationToken cancellationToken = default)
+		public async Task<List<BucketFile>> ListFilesAsync(string bucket, string path, CancellationToken cancellationToken = default)
 		{
 			_logger.LogInformation("Local ListFilesAsync, {bucket}, {path}", bucket, path);
 			var list = new List<BucketFile>();
@@ -86,16 +87,17 @@ namespace BillsMenagerie.Services
 					Created = finfo.LastWriteTime,
 					Size = (ulong)finfo.Length,
 
-					Hash = "",
-					HashType = "",
+					Hash = await MakeHash(f, cancellationToken),
+					HashType = "sha256",
 					Name = Path.GetFileName(f),
 					Path = Path.GetFileName(f),
 					StorageType = "LOC"
 				};
 				list.Add(bucketFile);
 			}
-			return Task.FromResult(list);
+			return list;
 		}
+
 		public async Task DownloadFileAsync(string bucket, string path, string localFilename, CancellationToken cancellationToken = default)
 		{
 			_logger.LogInformation("Local DownloadFileAsync, {bucket}, {path}, {localFilename}", bucket, path, localFilename);
@@ -127,8 +129,22 @@ namespace BillsMenagerie.Services
 			return Task.FromResult(ret);
 		}
 
+        private async Task<string> MakeHash(string filePath, CancellationToken cancellationToken = default)
+        {
+            await using var stream = new FileStream(
+                filePath,
+                FileMode.Open,
+                FileAccess.Read,
+                FileShare.Read,
+                bufferSize: 1024 * 1024, // 1 MB buffer
+                useAsync: true);
 
-		private string MakePath(string bucket, string path, bool path_is_folder = false)
+            byte[] hashBytes = await SHA256.HashDataAsync(stream, cancellationToken);
+            string hash = Convert.ToHexStringLower(hashBytes);
+            return hash;
+        }
+
+        private string MakePath(string bucket, string path, bool path_is_folder = false)
 		{
             if (_localFolder == null)
                 throw new ArgumentException("AppSettings::LocalBucketsFolder is not defined");
