@@ -33,7 +33,8 @@ namespace BillsMenagerie.Classes
 		public DateTime? Date { get; set; }
 		public DateTime? DataEffectiveDate { get; set; }
 		public int Version { get; set; }
-		public bool? Available { get; set; }
+        public string Tag { get; set; }
+        public bool? Available { get; set; }
 		public string Hash {  get; set; }
 		public string HashType { get; set; }
 		public object Clone()
@@ -266,6 +267,7 @@ namespace BillsMenagerie.Classes
 			{
 				DateTime? effdate = null;
 				int version = 0;
+                string tag = "";
 				bool ok = false;
 				if (item.Value.TFilename.StartsWith('/'))
 				{
@@ -283,7 +285,8 @@ namespace BillsMenagerie.Classes
 							int m = Convert.ToInt32(M.Groups[2].Value);
 							effdate = new DateTime(y, m, 1);
 							version = y * 100 + m;
-						}
+                            tag = $"{y:D4}.{m:D2}";
+                        }
 						else if (item.Value.ReType == "version") // parse version 11.22[.33]
 						{
 							int maj = Convert.ToInt32(M.Groups[1].Value);
@@ -301,9 +304,10 @@ namespace BillsMenagerie.Classes
 								}
 							}
 							version = maj * 10000 + min * 100 + bug;
-						}
+                            tag = $"{maj}.{min}.{bug}";
+                        }
 
-					}
+                    }
 
 				}
 				else
@@ -322,6 +326,7 @@ namespace BillsMenagerie.Classes
 						Date = dt,
 						DataEffectiveDate = effdate,
 						Version = version,
+                        Tag = tag,
 						Hash = hash,
 						HashType = hashType,
 					});
