@@ -10,12 +10,10 @@ namespace BillsMenagerie.Classes
 	/// </summary>
 	public class FilesDownloadBB : FilesDownloadBase, IFilesDownload
 	{
-		private readonly ILogger<FilesDownloadBB> _logger;
 		private readonly IBillsBuckets _bbClient;
 		private readonly string _bucketName;
-		public FilesDownloadBB(IBillsBuckets bbClient, IOptions<AppSettings> settings, ILogger<FilesDownloadBB> logger) : base(settings)
+		public FilesDownloadBB(IBillsBuckets bbClient, IOptions<AppSettings> settings, ILogger<FilesDownloadBB> logger) : base(settings, logger)
 		{
-			_logger = logger;
 			_bbClient = bbClient;
 			_bucketName = settings.Value.GetBucketName(settings.Value.DownloadsBucketName);
 		}

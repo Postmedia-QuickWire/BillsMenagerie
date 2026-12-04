@@ -1,9 +1,10 @@
 ﻿
+using BillsMenagerie.Models;
+//using Google.Apis.Logging;
 using Microsoft.Extensions.Options;
 using System.Collections.Concurrent;
 using System.Text.RegularExpressions;
 using WebSite.Models;
-using BillsMenagerie.Models;
 
 namespace BillsMenagerie.Classes
 {
@@ -150,9 +151,12 @@ namespace BillsMenagerie.Classes
 
 		public ConcurrentDictionary<string, DownloadItem> DownloadItems { get; }
 		public Task<bool> ScanDownloads();
-		public bool CanScanDownloads();
 
-		public bool CanPurgeFile(string filename);
+		//public bool CanScanDownloads();
+
+        public Task<bool> ScanCheck(WebDbContext context);
+
+        public bool CanPurgeFile(string filename);
 		public DateTime? LastScan { get; set; }
 
 		public int NumRevisionsToKeep { get; }
@@ -170,10 +174,14 @@ namespace BillsMenagerie.Classes
 		protected bool hasScanned { get; set; } = false;
 		protected ConcurrentDictionary<string, DownloadItem> _DownloadItems = new ConcurrentDictionary<string, DownloadItem>(StringComparer.OrdinalIgnoreCase);
 
-		public FilesDownloadBase(IOptions<AppSettings> settings)
+        protected readonly ILogger _logger;
+        private DateTime _LastScanCheck { get; set; } = DateTime.UtcNow;
+
+        public FilesDownloadBase(IOptions<AppSettings> settings, ILogger logger)
 		{
-			// shallow copy settings.Files into DownloadItems
-			NumRevisionsToKeep = settings.Value.NumRevisionsToKeep;
+            _logger = logger;
+            // shallow copy settings.Files into DownloadItems
+            NumRevisionsToKeep = settings.Value.NumRevisionsToKeep;
 
 			if (NumRevisionsToKeep < 1)
 			{
@@ -345,13 +353,45 @@ namespace BillsMenagerie.Classes
 			}
 		}
 
+        /*
 		public virtual bool CanScanDownloads()
 		{
 			return !hasScanned || LastScan == null || (DateTime.UtcNow - (DateTime)LastScan).TotalSeconds > 10;
 		}
+        */
 
-		// if we let the base class handle local files then this will init them
-		public virtual Task<bool> ScanDownloads()
+        public virtual async Task<bool> ScanCheck(WebDbContext context)
+        {
+            try
+            {
+                if (_LastScanCheck.AddSeconds(10) > DateTime.UtcNow)
+                {
+                    return false; // don't check too often
+                }
+
+                var rec = await UpdateTracking.GetTrackingRecord(UpdateTracking.UPDATE_TRACKING_TYPE.DOWNLOADER_UPDATE, context);
+
+                if (!LastScan.HasValue || rec == null || rec.LastUpdate > LastScan.Value)
+                {
+                    if (rec == null)
+                    {
+                        // Add a new tracking record - will never happen but will/shopuld prevent a constant rescan if db cleared/init
+                        await UpdateTracking.AddUpdateTrackingRecord(UpdateTracking.UPDATE_TRACKING_TYPE.DOWNLOADER_UPDATE, DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss"), context);
+                    }
+
+                    await ScanDownloads();
+                }
+                return true; // always return true if scan if successfuly chaecked (even if no scan was needed)
+            }
+            catch (Exception e)
+            {
+                _logger.LogError("ScanCheck error, {m}", e.Message);
+            }
+            return false;
+        }
+
+        // if we let the base class handle local files then this will init them
+        public virtual Task<bool> ScanDownloads()
 		{
 			// sort any multiple files lists by newest to oldest
 			// sept 2023, set it so only NEWEST item in a multi-file hit
