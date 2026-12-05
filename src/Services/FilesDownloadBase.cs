@@ -17,12 +17,15 @@ namespace BillsMenagerie.Classes
 		public string id { get; set; }
 		public string desc { get; set; }
 		public DateTime? LastScan { get; set; }
-	}
+        public bool ShowPrerelease { get; set; } = false;
+        public bool HasPrereleaseFiles { get; set; } = false;
+    }
 	public class DownloadItemViewModel
 	{
 		public DownloadViewModel ParentViewModel { get; set; }
 		public string id { get; set; }
 
+        public string linkColor { get; set; }
 	}
 
 	public class FileItem : ICloneable
@@ -152,7 +155,7 @@ namespace BillsMenagerie.Classes
 		public ConcurrentDictionary<string, DownloadItem> DownloadItems { get; }
 		public Task<bool> ScanDownloads();
 
-		//public bool CanScanDownloads();
+		public bool HasPrereleaseFiles { get; }
 
         public Task<bool> ScanCheck(WebDbContext context);
 
@@ -198,10 +201,17 @@ namespace BillsMenagerie.Classes
 		public int NumRevisionsToKeep { get; set; }
 		public DateTime? LastScan { get; set; }
 		public ConcurrentDictionary<string, DownloadItem> DownloadItems => _DownloadItems;
+        private bool _hasPrereleaseFiles = false;
+        public bool HasPrereleaseFiles
+        {
+            get 
+            {
+                return _hasPrereleaseFiles;
+            }
+        }
 
-
-		// check if a filename is in the files list and can be deleted or not
-		public bool CanPurgeFile(string filename)
+        // check if a filename is in the files list and can be deleted or not
+        public bool CanPurgeFile(string filename)
 		{
 			foreach (var item in DownloadItems)
 			{
@@ -324,7 +334,15 @@ namespace BillsMenagerie.Classes
 				}
 				if (ok)
 				{
-					item.Value.Id = item.Key;
+                    if (!_hasPrereleaseFiles)
+                    {
+                        if (item.Key.StartsWith("prerelease-", StringComparison.OrdinalIgnoreCase))
+                        {
+                            _hasPrereleaseFiles = true;
+                        }
+                    }
+
+                    item.Value.Id = item.Key;
 					item.Value.StorageType = storageType;
 					item.Value.Files.Add(new FileItem()
 					{
@@ -347,7 +365,9 @@ namespace BillsMenagerie.Classes
 		// clear the downloads dict before a new scan
 		public void ClearDownloads()
 		{
-			foreach (var item in DownloadItems)
+            _hasPrereleaseFiles = false;
+
+            foreach (var item in DownloadItems)
 			{
 				item.Value.Files.Clear();
 			}
