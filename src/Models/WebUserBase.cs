@@ -346,6 +346,8 @@ namespace BillsMenagerie.Models
                 {
                     _downloadPerms = DownloadPerms.Split(' ', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.OrdinalIgnoreCase);
                 }
+                // we add the web account ID to the dl perms. this allows us to add an account id to any dlfile to allow a specifc accoiunt to download - (currently for the post codes csv)
+                _downloadPerms.Add(Id.ToString());
             }
             return _downloadPerms;
         }
