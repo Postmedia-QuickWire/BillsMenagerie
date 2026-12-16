@@ -116,7 +116,9 @@ namespace BillsMenagerie.Models
 		public string Account { get; set; }
 		public string Password { get; set; }
 		public bool SSL { get; set; }
-	}
+        public int SendDelayMS { get; set; } = 0;
+        public int MaxEmailsPerSmtpSession{ get; set; } = 0; // 0== disabled
+    }
 
 
     // store the machine keys in the DB
